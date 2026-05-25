@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Дашборд відділу продажів</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --bg2: #161b27;
+    --bg3: #1e2535;
+    --card: #1a2033;
+    --border: rgba(255,255,255,0.07);
+    --text: #e8ecf4;
+    --text2: #8b96b0;
+    --text3: #5a637a;
+    --accent: #4f7ef7;
+    --accent2: #7c5bf7;
+    --green: #2ed47a;
+    --red: #f7634f;
+    --amber: #f7b94f;
+    --teal: #2eddc3;
+    --purple: #a855f7;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 14px; line-height: 1.5; min-height: 100vh; }
+  
+  .header { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 16px 28px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .logo { width: 36px; height: 36px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 9px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; color: #fff; letter-spacing: -0.5px; }
+  .header-title { font-size: 16px; font-weight: 600; }
+  .header-sub { font-size: 12px; color: var(--text2); }
+  .header-controls { display: flex; align-items: center; gap: 10px; }
+  
+  select, button { background: var(--bg3); border: 1px solid var(--border); color: var(--text); border-radius: var(--radius-sm); padding: 7px 12px; font-size: 13px; cursor: pointer; transition: border-color 0.15s; outline: none; }
+  select:hover, select:focus { border-color: rgba(255,255,255,0.2); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
+  button.primary:hover { background: #3d6ef0; }
+  button { cursor: pointer; }
+
+  .main { padding: 24px 28px; max-width: 1600px; margin: 0 auto; }
+  
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .kpi-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; position: relative; overflow: hidden; }
+  .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+  .kpi-card.blue::before { background: var(--accent); }
+  .kpi-card.green::before { background: var(--green); }
+  .kpi-card.amber::before { background: var(--amber); }
+  .kpi-card.teal::before { background: var(--teal); }
+  .kpi-card.purple::before { background: var(--purple); }
+  .kpi-card.red::before { background: var(--red); }
+  .kpi-label { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
+  .kpi-value { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+  .kpi-delta { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; margin-top: 6px; padding: 2px 7px; border-radius: 20px; }
+  .kpi-delta.up { background: rgba(46,212,122,0.12); color: var(--green); }
+  .kpi-delta.down { background: rgba(247,99,79,0.12); color: var(--red); }
+  .kpi-delta.neu { background: rgba(139,150,176,0.12); color: var(--text2); }
+
+  .charts-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .charts-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .chart-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .chart-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .chart-sub { font-size: 11px; color: var(--text2); margin-bottom: 16px; }
+  .chart-wrap { position: relative; }
+
+  .table-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 16px; }
+  .table-header { padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
+  .table-header-title { font-size: 13px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { padding: 10px 16px; text-align: left; font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 500; border-bottom: 1px solid var(--border); white-space: nowrap; cursor: pointer; user-select: none; }
+  thead th:hover { color: var(--text); }
+  tbody tr { border-bottom: 1px solid rgba(255,255,255,0.04); transition: background 0.1s; }
+  tbody tr:hover { background: rgba(255,255,255,0.03); }
+  tbody tr:last-child { border-bottom: none; }
+  tbody td { padding: 10px 16px; font-size: 13px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+  .badge-green { background: rgba(46,212,122,0.12); color: var(--green); }
+  .badge-amber { background: rgba(247,185,79,0.12); color: var(--amber); }
+  .badge-red { background: rgba(247,99,79,0.12); color: var(--red); }
+  .badge-blue { background: rgba(79,126,247,0.12); color: var(--accent); }
+  
+  .bar-inline { height: 4px; background: var(--bg3); border-radius: 2px; overflow: hidden; margin-top: 3px; }
+  .bar-fill { height: 100%; border-radius: 2px; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text2); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+
+  .tabs { display: flex; gap: 2px; background: var(--bg3); border-radius: var(--radius-sm); padding: 3px; }
+  .tab { padding: 5px 14px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--text2); cursor: pointer; border: none; background: none; transition: all 0.15s; }
+  .tab.active { background: var(--bg2); color: var(--text); }
+
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 1000; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px; width: 560px; max-height: 80vh; overflow-y: auto; }
+  .modal-title { font-size: 16px; font-weight: 600; margin-bottom: 20px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group.full { grid-column: 1/-1; }
+  label { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; }
+  input, select { width: 100%; }
+  input { background: var(--bg3); border: 1px solid var(--border); color: var(--text); border-radius: var(--radius-sm); padding: 8px 12px; font-size: 13px; outline: none; transition: border-color 0.15s; }
+  input:focus { border-color: var(--accent); }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+  
+  .section-title { font-size: 13px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 14px; margin-top: 4px; }
+  
+  .chip { display: inline-flex; align-items: center; gap: 4px; background: var(--bg3); border: 1px solid var(--border); border-radius: 20px; padding: 3px 10px; font-size: 11px; color: var(--text2); }
+  .chip.active { background: rgba(79,126,247,0.15); border-color: rgba(79,126,247,0.4); color: var(--accent); }
+  .chip-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; cursor: pointer; }
+  
+  .rank { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; font-size: 11px; font-weight: 700; }
+  .rank-1 { background: rgba(247,185,79,0.2); color: var(--amber); }
+  .rank-2 { background: rgba(139,150,176,0.2); color: #9ba8be; }
+  .rank-3 { background: rgba(205,127,50,0.15); color: #cd7f32; }
+  .rank-n { background: var(--bg3); color: var(--text3); }
+
+  @media (max-width: 900px) {
+    .charts-grid { grid-template-columns: 1fr; }
+    .charts-grid-3 { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="logo">CRM</div>
+    <div>
+      <div class="header-title">Дашборд відділу продажів</div>
+      <div class="header-sub">Звіт по менеджерам · Каса</div>
+    </div>
+  </div>
+  <div class="header-controls">
+    <div class="tabs" id="yearTabs">
+      <button class="tab active" onclick="setYear('2026')">2026</button>
+      <button class="tab" onclick="setYear('2025')">2025</button>
+      <button class="tab" onclick="setYear('2024')">2024</button>
+      <button class="tab" onclick="setYear('all')">Всі роки</button>
+    </div>
+    <select id="monthFilter" onchange="applyFilters()">
+      <option value="all">Всі місяці</option>
+    </select>
+    <select id="managerFilter" onchange="applyFilters()">
+      <option value="all">Всі менеджери</option>
+    </select>
+    <button class="primary" onclick="openModal()">+ Додати запис</button>
+    <button onclick="downloadDashboard()" style="background:#1e2535;border:1px solid rgba(255,255,255,0.15);color:#e8ecf4;display:flex;align-items:center;gap:6px">⬇ Скачати</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">Динаміка виручки</div>
+      <div class="chart-sub" id="revSubtitle">помісячно за обраний період</div>
+      <div class="legend" id="revLegend"></div>
+      <div class="chart-wrap" style="height:240px"><canvas id="revChart" role="img" aria-label="Графік виручки по місяцях"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Частка виручки</div>
+      <div class="chart-sub">по менеджерам за поточний фільтр</div>
+      <div class="legend" id="pieRevLegend"></div>
+      <div class="chart-wrap" style="height:240px"><canvas id="pieRevChart" role="img" aria-label="Діаграма частки виручки по менеджерам"></canvas></div>
+    </div>
+  </div>
+
+  <div class="charts-grid-3">
+    <div class="chart-card">
+      <div class="chart-title">Конверсія ліда в угоду</div>
+      <div class="chart-sub">середня по менеджерам, %</div>
+      <div class="chart-wrap" style="height:200px"><canvas id="convChart" role="img" aria-label="Конверсія по менеджерам"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Середній чек</div>
+      <div class="chart-sub">грн, по менеджерам</div>
+      <div class="chart-wrap" style="height:200px"><canvas id="avgCheckChart" role="img" aria-label="Середній чек по менеджерам"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Нові vs повторні продажі</div>
+      <div class="chart-sub">к-ть угод, по менеджерам</div>
+      <div class="legend" id="newRepeatLegend" style="margin-bottom:8px">
+        <span class="legend-item"><span class="legend-dot" style="background:#4f7ef7"></span>Нові</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#2eddc3"></span>Повторні</span>
+      </div>
+      <div class="chart-wrap" style="height:170px"><canvas id="newRepeatChart" role="img" aria-label="Нові vs повторні продажі"></canvas></div>
+    </div>
+  </div>
+
+  <div class="section-title">Рейтинг менеджерів</div>
+  <div class="table-card">
+    <div class="table-header">
+      <span class="table-header-title">Деталізація по менеджерам</span>
+      <div style="display:flex;gap:8px">
+        <button onclick="sortTable('revenue')" id="sortRevBtn" class="primary">↓ Прихід</button>
+        <button onclick="sortTable('conv_new')" id="sortConvBtn">Конверсія</button>
+        <button onclick="sortTable('avg_check')" id="sortDealsBtn">Сер. чек</button>
+      </div>
+    </div>
+    <div style="overflow-x:auto">
+    <table id="managersTable">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Менеджер</th>
+          <th onclick="sortTable('revenue')">Прихід за місяць ↕</th>
+          <th onclick="sortTable('conv_new')">Конверсія по новим ↕</th>
+          <th onclick="sortTable('avg_check')">Середній чек ↕</th>
+          <th onclick="sortTable('new_sales_rev')">Продаж новим (грн) ↕</th>
+          <th onclick="sortTable('repeat_sales_rev')">Повторні продажі (грн) ↕</th>
+          <th>Частка виручки</th>
+        </tr>
+      </thead>
+      <tbody id="managersBody"></tbody>
+    </table>
+    </div>
+  </div>
+
+  <div class="section-title">Детальна таблиця записів</div>
+  <div class="table-card">
+    <div class="table-header">
+      <span class="table-header-title" id="detailTitle">Всі записи</span>
+      <span style="font-size:12px;color:var(--text2)" id="detailCount"></span>
+    </div>
+    <div style="overflow-x:auto">
+    <table id="detailTable">
+      <thead>
+        <tr>
+          <th>Рік</th><th>Місяць</th><th>Ім'я</th>
+          <th>Ліди</th><th>Ліди (нові)</th><th>Ліди (повт.)</th><th>К-ть угод</th><th>Конверсія</th>
+          <th>Прихід за місяць</th><th>Сер. чек</th>
+          <th>Прод. новим (шт)</th><th>Конв. по новим</th><th>Прод. новим (грн)</th><th>Сер. чек нові</th>
+          <th>Повторні (шт)</th><th>Повторні (грн)</th><th>Сер. чек повт.</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="detailBody"></tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-title" id="modalTitle">Додати новий запис</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Рік</label>
+        <select id="f_year">
+          <option>2026</option><option>2025</option><option>2024</option><option>2023</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Місяць</label>
+        <select id="f_month">
+          <option>Січень</option><option>Лютий</option><option>Березень</option><option>Квітень</option>
+          <option>Травень</option><option>Червень</option><option>Липень</option><option>Серпень</option>
+          <option>Вересень</option><option>Жовтень</option><option>Листопад</option><option>Грудень</option>
+        </select>
+      </div>
+      <div class="form-group full">
+        <label>Менеджер</label>
+        <input type="text" id="f_manager" placeholder="Ім'я менеджера" list="managerList">
+        <datalist id="managerList"></datalist>
+      </div>
+      <div class="form-group"><label>Ліди (всього)</label><input type="number" id="f_leads" min="0" value="0"></div>
+      <div class="form-group"><label>Ліди (нові клієнти)</label><input type="number" id="f_leads_new" min="0" value="0"></div>
+      <div class="form-group"><label>Угоди (к-ть)</label><input type="number" id="f_deals" min="0" value="0"></div>
+      <div class="form-group"><label>Виручка (грн)</label><input type="number" id="f_revenue" min="0" value="0"></div>
+      <div class="form-group"><label>Нові клієнти (шт)</label><input type="number" id="f_new_qty" min="0" value="0"></div>
+      <div class="form-group"><label>Продажі нові (грн)</label><input type="number" id="f_new_rev" min="0" value="0"></div>
+      <div class="form-group"><label>Повторні (шт)</label><input type="number" id="f_repeat_qty" min="0" value="0"></div>
+      <div class="form-group"><label>Продажі повторні (грн)</label><input type="number" id="f_repeat_rev" min="0" value="0"></div>
+    </div>
+    <div class="modal-actions">
+      <button onclick="closeModal()">Скасувати</button>
+      <button class="primary" onclick="saveRecord()">Зберегти</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const RAW_DATA = [{"year":"2026","month":"Січень","manager":"Nelly","leads":140,"leads_new":103,"leads_repeat":37,"deals":33,"conversion":23.6,"revenue":261792,"avg_check":7933.09,"new_sales_qty":15,"new_sales_rev":109400,"repeat_sales_qty":18,"repeat_sales_rev":152392},{"year":"2026","month":"Січень","manager":"Наталія","leads":136,"leads_new":101,"leads_repeat":35,"deals":25,"conversion":18.4,"revenue":332122.6,"avg_check":13284.9,"new_sales_qty":5,"new_sales_rev":31512,"repeat_sales_qty":20,"repeat_sales_rev":300610.6},{"year":"2026","month":"Січень","manager":"Зінчук Наталія","leads":107,"leads_new":86,"leads_repeat":21,"deals":26,"conversion":24.3,"revenue":224450,"avg_check":8632.69,"new_sales_qty":20,"new_sales_rev":98930,"repeat_sales_qty":6,"repeat_sales_rev":125520},{"year":"2026","month":"Січень","manager":"Ярина Бондаренко","leads":74,"leads_new":69,"leads_repeat":5,"deals":10,"conversion":13.5,"revenue":57627.56,"avg_check":5762.76,"new_sales_qty":6,"new_sales_rev":43287.56,"repeat_sales_qty":4,"repeat_sales_rev":14340},{"year":"2026","month":"Січень","manager":"Ольга Чорна","leads":32,"leads_new":31,"leads_repeat":1,"deals":7,"conversion":21.9,"revenue":43375,"avg_check":6196.43,"new_sales_qty":4,"new_sales_rev":9650,"repeat_sales_qty":3,"repeat_sales_rev":33725},{"year":"2026","month":"Лютий","manager":"Nelly","leads":141,"leads_new":99,"leads_repeat":42,"deals":44,"conversion":31.2,"revenue":419132,"avg_check":9525.73,"new_sales_qty":14,"new_sales_rev":46887,"repeat_sales_qty":30,"repeat_sales_rev":372245},{"year":"2026","month":"Лютий","manager":"Наталія","leads":126,"leads_new":88,"leads_repeat":38,"deals":36,"conversion":28.6,"revenue":418589.1,"avg_check":11627.47,"new_sales_qty":8,"new_sales_rev":28762,"repeat_sales_qty":28,"repeat_sales_rev":389827.1},{"year":"2026","month":"Лютий","manager":"Зінчук Наталія","leads":96,"leads_new":84,"leads_repeat":12,"deals":46,"conversion":47.9,"revenue":417311.6,"avg_check":9071.99,"new_sales_qty":28,"new_sales_rev":215442.6,"repeat_sales_qty":18,"repeat_sales_rev":201869},{"year":"2026","month":"Лютий","manager":"Ярина Бондаренко","leads":5,"leads_new":5,"leads_repeat":0,"deals":6,"conversion":120,"revenue":17490,"avg_check":2915,"new_sales_qty":2,"new_sales_rev":8830,"repeat_sales_qty":2,"repeat_sales_rev":8660},{"year":"2026","month":"Березень","manager":"Nelly","leads":154,"leads_new":120,"leads_repeat":34,"deals":46,"conversion":29.9,"revenue":563151.8,"avg_check":12242.43,"new_sales_qty":22,"new_sales_rev":152320,"repeat_sales_qty":24,"repeat_sales_rev":410831.8},{"year":"2026","month":"Березень","manager":"Наталія","leads":180,"leads_new":145,"leads_repeat":35,"deals":39,"conversion":21.7,"revenue":759171,"avg_check":19465.92,"new_sales_qty":15,"new_sales_rev":109230,"repeat_sales_qty":24,"repeat_sales_rev":649941},{"year":"2026","month":"Березень","manager":"Зінчук Наталія","leads":156,"leads_new":131,"leads_repeat":25,"deals":42,"conversion":26.9,"revenue":537047.4,"avg_check":12786.84,"new_sales_qty":28,"new_sales_rev":217201,"repeat_sales_qty":14,"repeat_sales_rev":319846.4},{"year":"2026","month":"Квітень","manager":"Nelly","leads":162,"leads_new":124,"leads_repeat":38,"deals":40,"conversion":24.7,"revenue":525044.12,"avg_check":13126.1,"new_sales_qty":12,"new_sales_rev":51359,"repeat_sales_qty":28,"repeat_sales_rev":473685.12},{"year":"2026","month":"Квітень","manager":"Наталія","leads":177,"leads_new":131,"leads_repeat":46,"deals":44,"conversion":24.9,"revenue":435822,"avg_check":9905.05,"new_sales_qty":15,"new_sales_rev":75846,"repeat_sales_qty":29,"repeat_sales_rev":359976},{"year":"2026","month":"Квітень","manager":"Зінчук Наталія","leads":160,"leads_new":142,"leads_repeat":18,"deals":46,"conversion":28.7,"revenue":484476.5,"avg_check":10532.1,"new_sales_qty":27,"new_sales_rev":192358.5,"repeat_sales_qty":19,"repeat_sales_rev":292118},{"year":"2025","month":"Вересень","manager":"Nelly","leads":305,"leads_new":227,"leads_repeat":78,"deals":88,"conversion":28.9,"revenue":1711168,"avg_check":19445,"new_sales_qty":33,"new_sales_rev":193359,"repeat_sales_qty":55,"repeat_sales_rev":1517810},{"year":"2025","month":"Вересень","manager":"Наталія","leads":276,"leads_new":221,"leads_repeat":55,"deals":57,"conversion":20.7,"revenue":429884,"avg_check":7542,"new_sales_qty":21,"new_sales_rev":129220,"repeat_sales_qty":36,"repeat_sales_rev":300664},{"year":"2025","month":"Вересень","manager":"Зінчук Наталія","leads":24,"leads_new":24,"leads_repeat":0,"deals":0,"conversion":0,"revenue":0,"avg_check":0,"new_sales_qty":0,"new_sales_rev":0,"repeat_sales_qty":0,"repeat_sales_rev":0},{"year":"2025","month":"Жовтень","manager":"Nelly","leads":209,"leads_new":148,"leads_repeat":61,"deals":56,"conversion":26.8,"revenue":1813599,"avg_check":32386,"new_sales_qty":20,"new_sales_rev":213472,"repeat_sales_qty":36,"repeat_sales_rev":491770},{"year":"2025","month":"Жовтень","manager":"Наталія","leads":205,"leads_new":161,"leads_repeat":44,"deals":59,"conversion":28.8,"revenue":686730,"avg_check":11639,"new_sales_qty":19,"new_sales_rev":171840,"repeat_sales_qty":40,"repeat_sales_rev":489365},{"year":"2025","month":"Жовтень","manager":"Зінчук Наталія","leads":84,"leads_new":80,"leads_repeat":4,"deals":22,"conversion":26.2,"revenue":143641,"avg_check":6529,"new_sales_qty":16,"new_sales_rev":82096,"repeat_sales_qty":6,"repeat_sales_rev":61545},{"year":"2025","month":"Жовтень","manager":"Ярина Бондаренко","leads":20,"leads_new":19,"leads_repeat":1,"deals":3,"conversion":15,"revenue":14120,"avg_check":4707,"new_sales_qty":1,"new_sales_rev":3000,"repeat_sales_qty":2,"repeat_sales_rev":11120},{"year":"2025","month":"Жовтень","manager":"Ольга Чорна","leads":0,"leads_new":0,"leads_repeat":0,"deals":3,"conversion":0,"revenue":0,"avg_check":0,"new_sales_qty":0,"new_sales_rev":0,"repeat_sales_qty":3,"repeat_sales_rev":29246},{"year":"2025","month":"Листопад","manager":"Nelly","leads":180,"leads_new":141,"leads_repeat":39,"deals":44,"conversion":24.4,"revenue":927350,"avg_check":21076,"new_sales_qty":15,"new_sales_rev":105632,"repeat_sales_qty":28,"repeat_sales_rev":755540},{"year":"2025","month":"Листопад","manager":"Наталія","leads":169,"leads_new":130,"leads_repeat":39,"deals":48,"conversion":28.4,"revenue":751732,"avg_check":15661,"new_sales_qty":25,"new_sales_rev":251112,"repeat_sales_qty":24,"repeat_sales_rev":512296},{"year":"2025","month":"Листопад","manager":"Зінчук Наталія","leads":105,"leads_new":95,"leads_repeat":10,"deals":16,"conversion":15.2,"revenue":132056,"avg_check":8254,"new_sales_qty":13,"new_sales_rev":122536,"repeat_sales_qty":7,"repeat_sales_rev":143020},{"year":"2025","month":"Листопад","manager":"Ярина Бондаренко","leads":45,"leads_new":42,"leads_repeat":3,"deals":11,"conversion":24.4,"revenue":65943,"avg_check":5995,"new_sales_qty":11,"new_sales_rev":63171,"repeat_sales_qty":4,"repeat_sales_rev":18990},{"year":"2025","month":"Листопад","manager":"Ольга Чорна","leads":34,"leads_new":32,"leads_repeat":2,"deals":6,"conversion":17.6,"revenue":80645,"avg_check":13441,"new_sales_qty":6,"new_sales_rev":74214,"repeat_sales_qty":3,"repeat_sales_rev":44114},{"year":"2025","month":"Грудень","manager":"Nelly","leads":104,"leads_new":93,"leads_repeat":11,"deals":45,"conversion":43.3,"revenue":515247,"avg_check":11450,"new_sales_qty":21,"new_sales_rev":93674,"repeat_sales_qty":24,"repeat_sales_rev":421573},{"year":"2025","month":"Грудень","manager":"Наталія","leads":135,"leads_new":102,"leads_repeat":33,"deals":54,"conversion":40,"revenue":441636,"avg_check":8178,"new_sales_qty":20,"new_sales_rev":124322,"repeat_sales_qty":34,"repeat_sales_rev":317314},{"year":"2025","month":"Грудень","manager":"Зінчук Наталія","leads":102,"leads_new":93,"leads_repeat":9,"deals":29,"conversion":28.4,"revenue":194483,"avg_check":6706,"new_sales_qty":17,"new_sales_rev":104005,"repeat_sales_qty":12,"repeat_sales_rev":90478},{"year":"2025","month":"Грудень","manager":"Ярина Бондаренко","leads":48,"leads_new":45,"leads_repeat":3,"deals":17,"conversion":35.4,"revenue":97865,"avg_check":5757,"new_sales_qty":9,"new_sales_rev":32172,"repeat_sales_qty":8,"repeat_sales_rev":65693},{"year":"2025","month":"Грудень","manager":"Ольга Чорна","leads":53,"leads_new":51,"leads_repeat":2,"deals":17,"conversion":32.1,"revenue":95751,"avg_check":5632,"new_sales_qty":13,"new_sales_rev":55477,"repeat_sales_qty":4,"repeat_sales_rev":40274},{"year":"2025","month":"Січень","manager":"Nelly","leads":140,"leads_new":103,"leads_repeat":37,"deals":33,"conversion":23.6,"revenue":261792,"avg_check":7933,"new_sales_qty":15,"new_sales_rev":109400,"repeat_sales_qty":18,"repeat_sales_rev":152392},{"year":"2025","month":"Січень","manager":"Наталія","leads":136,"leads_new":101,"leads_repeat":35,"deals":25,"conversion":18.4,"revenue":332123,"avg_check":13285,"new_sales_qty":5,"new_sales_rev":31512,"repeat_sales_qty":20,"repeat_sales_rev":300611},{"year":"2025","month":"Січень","manager":"Зінчук Наталія","leads":107,"leads_new":86,"leads_repeat":21,"deals":26,"conversion":24.3,"revenue":224450,"avg_check":8633,"new_sales_qty":20,"new_sales_rev":98930,"repeat_sales_qty":6,"repeat_sales_rev":125520},{"year":"2025","month":"Січень","manager":"Ярина Бондаренко","leads":74,"leads_new":69,"leads_repeat":5,"deals":10,"conversion":13.5,"revenue":57628,"avg_check":5763,"new_sales_qty":6,"new_sales_rev":43288,"repeat_sales_qty":4,"repeat_sales_rev":14340},{"year":"2025","month":"Січень","manager":"Ольга Чорна","leads":32,"leads_new":31,"leads_repeat":1,"deals":7,"conversion":21.9,"revenue":43375,"avg_check":6196,"new_sales_qty":4,"new_sales_rev":9650,"repeat_sales_qty":3,"repeat_sales_rev":33725},{"year":"2024","month":"Листопад","manager":"Олександр Курик","leads":227,"leads_new":195,"leads_repeat":32,"deals":48,"conversion":21.1,"revenue":506974,"avg_check":10562,"new_sales_qty":22,"new_sales_rev":142574,"repeat_sales_qty":26,"repeat_sales_rev":364400},{"year":"2024","month":"Листопад","manager":"Nelly","leads":280,"leads_new":236,"leads_repeat":44,"deals":68,"conversion":24.3,"revenue":499886,"avg_check":7351,"new_sales_qty":34,"new_sales_rev":152633,"repeat_sales_qty":34,"repeat_sales_rev":347253},{"year":"2024","month":"Листопад","manager":"Наталія","leads":289,"leads_new":252,"leads_repeat":37,"deals":47,"conversion":16.3,"revenue":243173,"avg_check":5174,"new_sales_qty":17,"new_sales_rev":52174,"repeat_sales_qty":30,"repeat_sales_rev":190999},{"year":"2024","month":"Грудень","manager":"Олександр Курик","leads":207,"leads_new":174,"leads_repeat":33,"deals":45,"conversion":21.7,"revenue":178479,"avg_check":3966,"new_sales_qty":21,"new_sales_rev":74285,"repeat_sales_qty":24,"repeat_sales_rev":104194},{"year":"2024","month":"Грудень","manager":"Nelly","leads":226,"leads_new":196,"leads_repeat":30,"deals":48,"conversion":21.2,"revenue":398692,"avg_check":8306,"new_sales_qty":20,"new_sales_rev":146351,"repeat_sales_qty":28,"repeat_sales_rev":252341},{"year":"2024","month":"Грудень","manager":"Наталія","leads":241,"leads_new":214,"leads_repeat":27,"deals":48,"conversion":19.9,"revenue":354230,"avg_check":7380,"new_sales_qty":24,"new_sales_rev":120491,"repeat_sales_qty":24,"repeat_sales_rev":233739},{"year":"2024","month":"Січень","manager":"Олександр Курик","leads":175,"leads_new":142,"leads_repeat":33,"deals":54,"conversion":30.9,"revenue":407314,"avg_check":7543,"new_sales_qty":27,"new_sales_rev":183497,"repeat_sales_qty":27,"repeat_sales_rev":223817},{"year":"2024","month":"Січень","manager":"Nelly","leads":228,"leads_new":202,"leads_repeat":26,"deals":47,"conversion":20.6,"revenue":443805,"avg_check":9443,"new_sales_qty":26,"new_sales_rev":112068,"repeat_sales_qty":21,"repeat_sales_rev":331737},{"year":"2024","month":"Січень","manager":"Наталія","leads":214,"leads_new":183,"leads_repeat":31,"deals":44,"conversion":20.6,"revenue":342668,"avg_check":7788,"new_sales_qty":18,"new_sales_rev":133740,"repeat_sales_qty":26,"repeat_sales_rev":208928},{"year":"2024","month":"Лютий","manager":"Олександр Курик","leads":118,"leads_new":87,"leads_repeat":31,"deals":49,"conversion":41.5,"revenue":371975,"avg_check":7591,"new_sales_qty":19,"new_sales_rev":75538,"repeat_sales_qty":30,"repeat_sales_rev":296437},{"year":"2024","month":"Лютий","manager":"Nelly","leads":247,"leads_new":213,"leads_repeat":34,"deals":51,"conversion":20.6,"revenue":434481,"avg_check":8519,"new_sales_qty":25,"new_sales_rev":199941,"repeat_sales_qty":26,"repeat_sales_rev":234540},{"year":"2024","month":"Лютий","manager":"Наталія","leads":234,"leads_new":203,"leads_repeat":31,"deals":47,"conversion":20.1,"revenue":374528,"avg_check":7969,"new_sales_qty":25,"new_sales_rev":87492,"repeat_sales_qty":22,"repeat_sales_rev":287036},{"year":"2024","month":"Березень","manager":"Олександр Курик","leads":217,"leads_new":176,"leads_repeat":41,"deals":48,"conversion":22.1,"revenue":322084,"avg_check":6710,"new_sales_qty":19,"new_sales_rev":50709,"repeat_sales_qty":29,"repeat_sales_rev":271375},{"year":"2024","month":"Березень","manager":"Nelly","leads":215,"leads_new":180,"leads_repeat":35,"deals":59,"conversion":27.4,"revenue":263969,"avg_check":4474,"new_sales_qty":34,"new_sales_rev":94670,"repeat_sales_qty":25,"repeat_sales_rev":169299},{"year":"2024","month":"Березень","manager":"Наталія","leads":214,"leads_new":185,"leads_repeat":29,"deals":49,"conversion":22.9,"revenue":270676,"avg_check":5524,"new_sales_qty":24,"new_sales_rev":83048,"repeat_sales_qty":25,"repeat_sales_rev":187628},{"year":"2024","month":"Квітень","manager":"Олександр Курик","leads":202,"leads_new":168,"leads_repeat":34,"deals":56,"conversion":27.7,"revenue":443451,"avg_check":7919,"new_sales_qty":27,"new_sales_rev":129692,"repeat_sales_qty":29,"repeat_sales_rev":313759},{"year":"2024","month":"Квітень","manager":"Nelly","leads":229,"leads_new":180,"leads_repeat":49,"deals":66,"conversion":28.8,"revenue":515036,"avg_check":7804,"new_sales_qty":24,"new_sales_rev":179122,"repeat_sales_qty":42,"repeat_sales_rev":335913},{"year":"2024","month":"Квітень","manager":"Наталія","leads":197,"leads_new":170,"leads_repeat":27,"deals":50,"conversion":25.4,"revenue":477244,"avg_check":9545,"new_sales_qty":20,"new_sales_rev":246674,"repeat_sales_qty":30,"repeat_sales_rev":230570},{"year":"2024","month":"Квітень","manager":"Олійник Олександр","leads":116,"leads_new":113,"leads_repeat":3,"deals":22,"conversion":19,"revenue":111924,"avg_check":5087,"new_sales_qty":20,"new_sales_rev":104774,"repeat_sales_qty":2,"repeat_sales_rev":7150},{"year":"2024","month":"Травень","manager":"Олександр Курик","leads":165,"leads_new":134,"leads_repeat":31,"deals":59,"conversion":35.8,"revenue":524859,"avg_check":8896,"new_sales_qty":32,"new_sales_rev":185020,"repeat_sales_qty":27,"repeat_sales_rev":339839},{"year":"2024","month":"Травень","manager":"Nelly","leads":171,"leads_new":127,"leads_repeat":44,"deals":59,"conversion":34.5,"revenue":380772,"avg_check":6454,"new_sales_qty":17,"new_sales_rev":60773,"repeat_sales_qty":42,"repeat_sales_rev":319999},{"year":"2024","month":"Травень","manager":"Наталія","leads":175,"leads_new":133,"leads_repeat":42,"deals":52,"conversion":29.7,"revenue":290022,"avg_check":5577,"new_sales_qty":19,"new_sales_rev":43502,"repeat_sales_qty":33,"repeat_sales_rev":246520},{"year":"2024","month":"Травень","manager":"Олійник Олександр","leads":129,"leads_new":121,"leads_repeat":8,"deals":34,"conversion":26.4,"revenue":169675,"avg_check":4990,"new_sales_qty":29,"new_sales_rev":138433,"repeat_sales_qty":5,"repeat_sales_rev":31242},{"year":"2024","month":"Червень","manager":"Олександр Курик","leads":130,"leads_new":90,"leads_repeat":40,"deals":39,"conversion":30,"revenue":302859,"avg_check":7766,"new_sales_qty":11,"new_sales_rev":81007,"repeat_sales_qty":28,"repeat_sales_rev":221851},{"year":"2024","month":"Червень","manager":"Nelly","leads":127,"leads_new":93,"leads_repeat":34,"deals":45,"conversion":35.4,"revenue":275298,"avg_check":6118,"new_sales_qty":19,"new_sales_rev":165179,"repeat_sales_qty":26,"repeat_sales_rev":110120},{"year":"2024","month":"Червень","manager":"Наталія","leads":117,"leads_new":84,"leads_repeat":33,"deals":38,"conversion":32.5,"revenue":216717,"avg_check":5703,"new_sales_qty":8,"new_sales_rev":25550,"repeat_sales_qty":30,"repeat_sales_rev":191167},{"year":"2024","month":"Червень","manager":"Олійник Олександр","leads":104,"leads_new":100,"leads_repeat":4,"deals":19,"conversion":18.3,"revenue":180691,"avg_check":9510,"new_sales_qty":17,"new_sales_rev":129741,"repeat_sales_qty":2,"repeat_sales_rev":50950},{"year":"2024","month":"Липень","manager":"Олександр Курик","leads":136,"leads_new":104,"leads_repeat":32,"deals":48,"conversion":35.3,"revenue":376709,"avg_check":7848,"new_sales_qty":17,"new_sales_rev":67316,"repeat_sales_qty":31,"repeat_sales_rev":309393},{"year":"2024","month":"Липень","manager":"Nelly","leads":67,"leads_new":39,"leads_repeat":28,"deals":37,"conversion":55.2,"revenue":389634,"avg_check":10531,"new_sales_qty":13,"new_sales_rev":70786,"repeat_sales_qty":24,"repeat_sales_rev":318848},{"year":"2024","month":"Липень","manager":"Наталія","leads":127,"leads_new":101,"leads_repeat":26,"deals":40,"conversion":31.5,"revenue":309934,"avg_check":7748,"new_sales_qty":14,"new_sales_rev":181365,"repeat_sales_qty":26,"repeat_sales_rev":128569},{"year":"2024","month":"Липень","manager":"Олійник Олександр","leads":147,"leads_new":129,"leads_repeat":18,"deals":36,"conversion":24.5,"revenue":469180,"avg_check":13033,"new_sales_qty":24,"new_sales_rev":425755,"repeat_sales_qty":12,"repeat_sales_rev":43425},{"year":"2024","month":"Серпень","manager":"Олександр Курик","leads":137,"leads_new":100,"leads_repeat":37,"deals":49,"conversion":35.8,"revenue":413700,"avg_check":8443,"new_sales_qty":24,"new_sales_rev":185797,"repeat_sales_qty":25,"repeat_sales_rev":227902},{"year":"2024","month":"Серпень","manager":"Nelly","leads":167,"leads_new":120,"leads_repeat":47,"deals":53,"conversion":31.7,"revenue":502008,"avg_check":9472,"new_sales_qty":14,"new_sales_rev":50478,"repeat_sales_qty":39,"repeat_sales_rev":451530},{"year":"2024","month":"Серпень","manager":"Наталія","leads":59,"leads_new":51,"leads_repeat":8,"deals":18,"conversion":30.5,"revenue":128497,"avg_check":7139,"new_sales_qty":11,"new_sales_rev":61330,"repeat_sales_qty":7,"repeat_sales_rev":67167},{"year":"2024","month":"Серпень","manager":"Олійник Олександр","leads":131,"leads_new":124,"leads_repeat":7,"deals":26,"conversion":19.8,"revenue":423555,"avg_check":16291,"new_sales_qty":17,"new_sales_rev":169737,"repeat_sales_qty":9,"repeat_sales_rev":253818},{"year":"2024","month":"Вересень","manager":"Олександр Курик","leads":175,"leads_new":129,"leads_repeat":46,"deals":52,"conversion":29.7,"revenue":410370,"avg_check":7892,"new_sales_qty":10,"new_sales_rev":76521,"repeat_sales_qty":42,"repeat_sales_rev":333849},{"year":"2024","month":"Вересень","manager":"Nelly","leads":163,"leads_new":128,"leads_repeat":35,"deals":38,"conversion":23.3,"revenue":383051,"avg_check":10080,"new_sales_qty":17,"new_sales_rev":68329,"repeat_sales_qty":21,"repeat_sales_rev":314722},{"year":"2024","month":"Вересень","manager":"Наталія","leads":139,"leads_new":102,"leads_repeat":37,"deals":32,"conversion":23,"revenue":251406,"avg_check":7856,"new_sales_qty":6,"new_sales_rev":20590,"repeat_sales_qty":26,"repeat_sales_rev":230816},{"year":"2024","month":"Вересень","manager":"Олійник Олександр","leads":82,"leads_new":75,"leads_repeat":7,"deals":14,"conversion":17.1,"revenue":70070,"avg_check":5005,"new_sales_qty":11,"new_sales_rev":50170,"repeat_sales_qty":3,"repeat_sales_rev":19900},{"year":"2024","month":"Жовтень","manager":"Олександр Курик","leads":193,"leads_new":145,"leads_repeat":48,"deals":44,"conversion":22.8,"revenue":694865,"avg_check":15792,"new_sales_qty":11,"new_sales_rev":54790,"repeat_sales_qty":33,"repeat_sales_rev":640075},{"year":"2024","month":"Жовтень","manager":"Nelly","leads":192,"leads_new":156,"leads_repeat":36,"deals":51,"conversion":26.6,"revenue":277052,"avg_check":5432,"new_sales_qty":18,"new_sales_rev":65016,"repeat_sales_qty":33,"repeat_sales_rev":212037},{"year":"2024","month":"Жовтень","manager":"Наталія","leads":195,"leads_new":155,"leads_repeat":40,"deals":32,"conversion":16.4,"revenue":262675,"avg_check":8209,"new_sales_qty":16,"new_sales_rev":119860,"repeat_sales_qty":16,"repeat_sales_rev":142815},{"year":"2024","month":"Листопад","manager":"Олександр Курик","leads":188,"leads_new":139,"leads_repeat":49,"deals":42,"conversion":22.3,"revenue":526885,"avg_check":12545,"new_sales_qty":17,"new_sales_rev":75940,"repeat_sales_qty":25,"repeat_sales_rev":450945},{"year":"2024","month":"Листопад","manager":"Nelly","leads":197,"leads_new":159,"leads_repeat":38,"deals":59,"conversion":29.9,"revenue":560950,"avg_check":9508,"new_sales_qty":30,"new_sales_rev":199314,"repeat_sales_qty":29,"repeat_sales_rev":361636},{"year":"2024","month":"Листопад","manager":"Наталія","leads":192,"leads_new":147,"leads_repeat":45,"deals":41,"conversion":21.4,"revenue":327239,"avg_check":7981,"new_sales_qty":16,"new_sales_rev":109045,"repeat_sales_qty":25,"repeat_sales_rev":218194},{"year":"2024","month":"Грудень","manager":"Олександр Курик","leads":180,"leads_new":152,"leads_repeat":28,"deals":38,"conversion":21.1,"revenue":385710,"avg_check":10150,"new_sales_qty":16,"new_sales_rev":83915,"repeat_sales_qty":22,"repeat_sales_rev":301795},{"year":"2024","month":"Грудень","manager":"Nelly","leads":199,"leads_new":173,"leads_repeat":26,"deals":58,"conversion":29.1,"revenue":480793,"avg_check":8290,"new_sales_qty":35,"new_sales_rev":139250,"repeat_sales_qty":23,"repeat_sales_rev":341543},{"year":"2024","month":"Грудень","manager":"Наталія","leads":175,"leads_new":151,"leads_repeat":24,"deals":39,"conversion":22.3,"revenue":415560,"avg_check":10655,"new_sales_qty":16,"new_sales_rev":54895,"repeat_sales_qty":23,"repeat_sales_rev":360665}];
+
+let data = JSON.parse(JSON.stringify(RAW_DATA));
+let selectedYear = '2026';
+let selectedMonth = 'all';
+let selectedManager = 'all';
+let sortField = 'revenue';
+let sortDir = -1;
+let editIdx = null;
+
+const MONTH_ORDER = ['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
+const COLORS = ['#4f7ef7','#2eddc3','#f7b94f','#f7634f','#a855f7','#2ed47a','#e879f9','#fb923c'];
+
+let revChart, pieChart, convChart, avgChart, newRepChart;
+
+function fmt(n){ return Math.round(n).toLocaleString('uk-UA'); }
+function fmtK(n){ if(n>=1000000) return (n/1000000).toFixed(1)+'M'; if(n>=1000) return (n/1000).toFixed(0)+'K'; return Math.round(n).toString(); }
+
+function getFiltered(){
+  return data.filter(r => {
+    if(selectedYear !== 'all' && r.year !== selectedYear) return false;
+    if(selectedMonth !== 'all' && r.month !== selectedMonth) return false;
+    if(selectedManager !== 'all' && r.manager !== selectedManager) return false;
+    return true;
+  });
+}
+
+function setYear(y){
+  selectedYear = y;
+  document.querySelectorAll('#yearTabs .tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  updateMonthFilter();
+  applyFilters();
+}
+
+function updateMonthFilter(){
+  const mf = document.getElementById('monthFilter');
+  const months = selectedYear === 'all'
+    ? [...new Set(data.map(r=>r.month))]
+    : [...new Set(data.filter(r=>r.year===selectedYear).map(r=>r.month))];
+  months.sort((a,b) => MONTH_ORDER.indexOf(a) - MONTH_ORDER.indexOf(b));
+  mf.innerHTML = '<option value="all">Всі місяці</option>' + months.map(m=>`<option value="${m}">${m}</option>`).join('');
+  selectedMonth = 'all';
+}
+
+function applyFilters(){
+  selectedMonth = document.getElementById('monthFilter').value;
+  selectedManager = document.getElementById('managerFilter').value;
+  renderAll();
+}
+
+function initFilters(){
+  const managers = [...new Set(data.map(r=>r.manager))].sort();
+  const mf = document.getElementById('managerFilter');
+  mf.innerHTML = '<option value="all">Всі менеджери</option>' + managers.map(m=>`<option value="${m}">${m}</option>`).join('');
+  const dl = document.getElementById('managerList');
+  dl.innerHTML = managers.map(m=>`<option value="${m}">`).join('');
+  updateMonthFilter();
+}
+
+function renderKPI(){
+  const f = getFiltered();
+  const totalRev = f.reduce((s,r)=>s+r.revenue,0);
+  const totalDeals = f.reduce((s,r)=>s+r.deals,0);
+  const avgCheck = totalDeals > 0 ? totalRev/totalDeals : 0;
+  const newRev = f.reduce((s,r)=>s+r.new_sales_rev,0);
+  const repRev = f.reduce((s,r)=>s+r.repeat_sales_rev,0);
+  const totalLeadsNew = f.reduce((s,r)=>s+r.leads_new,0);
+  const totalNewQty = f.reduce((s,r)=>s+r.new_sales_qty,0);
+  const convNew = totalLeadsNew > 0 ? (totalNewQty/totalLeadsNew*100) : 0;
+
+  const kpis = [
+    {label:'Загальна виручка',val:'\u20B4'+fmtK(totalRev),sub:fmt(totalRev)+' грн',color:'blue'},
+    {label:'Конверсія по новим',val:convNew.toFixed(1)+'%',sub:totalNewQty+' угод з '+totalLeadsNew+' лідів',color:'green'},
+    {label:'Середній чек',val:'\u20B4'+fmtK(avgCheck),sub:totalDeals+' угод всього',color:'amber'},
+    {label:'Нові клієнти',val:'\u20B4'+fmtK(newRev),sub:fmt(newRev)+' грн',color:'purple'},
+    {label:'Повторні клієнти',val:'\u20B4'+fmtK(repRev),sub:fmt(repRev)+' грн',color:'red'},
+  ];
+  document.getElementById('kpiGrid').innerHTML = kpis.map(k=>
+    '<div class="kpi-card '+k.color+'"><div class="kpi-label">'+k.label+'</div><div class="kpi-value">'+k.val+'</div><div style="font-size:11px;color:var(--text3);margin-top:4px">'+k.sub+'</div></div>'
+  ).join('');
+}
+
+function renderRevChart(){
+  const f = getFiltered();
+  const managers = [...new Set(f.map(r=>r.manager))].sort();
+  const months = [...new Set(f.map(r=>r.month))].sort((a,b)=>MONTH_ORDER.indexOf(a)-MONTH_ORDER.indexOf(b));
+
+  const datasets = managers.map((m,i)=>({
+    label: m,
+    data: months.map(mo => f.filter(r=>r.manager===m&&r.month===mo).reduce((s,r)=>s+r.revenue,0)),
+    borderColor: COLORS[i%COLORS.length],
+    backgroundColor: COLORS[i%COLORS.length]+'22',
+    tension: 0.3, fill: false, borderWidth: 2,
+    pointRadius: 4, pointHoverRadius: 6
+  }));
+
+  const lg = document.getElementById('revLegend');
+  lg.innerHTML = managers.map((m,i)=>`<span class="legend-item"><span class="legend-dot" style="background:${COLORS[i%COLORS.length]}"></span>${m}</span>`).join('');
+
+  if(revChart) revChart.destroy();
+  revChart = new Chart(document.getElementById('revChart'),{
+    type:'line',
+    data:{labels:months, datasets},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ₴${Math.round(ctx.raw).toLocaleString('uk-UA')}`}}},
+      scales:{
+        x:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#8b96b0',font:{size:11}}},
+        y:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#8b96b0',font:{size:11},callback:v=>'₴'+fmtK(v)}}
+      }
+    }
+  });
+}
+
+function renderPieChart(){
+  const f = getFiltered();
+  const managers = [...new Set(f.map(r=>r.manager))].sort();
+  const revByM = managers.map(m=>f.filter(r=>r.manager===m).reduce((s,r)=>s+r.revenue,0));
+  const total = revByM.reduce((s,v)=>s+v,0);
+
+  const lg = document.getElementById('pieRevLegend');
+  lg.innerHTML = managers.map((m,i)=>`<span class="legend-item"><span class="legend-dot" style="background:${COLORS[i%COLORS.length]}"></span>${m} ${total>0?(revByM[i]/total*100).toFixed(0):'0'}%</span>`).join('');
+
+  if(pieChart) pieChart.destroy();
+  pieChart = new Chart(document.getElementById('pieRevChart'),{
+    type:'doughnut',
+    data:{labels:managers, datasets:[{data:revByM, backgroundColor:COLORS.slice(0,managers.length), borderWidth:1, borderColor:'#1a2033'}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'65%',
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`₴${Math.round(ctx.raw).toLocaleString('uk-UA')} (${total>0?(ctx.raw/total*100).toFixed(1):'0'}%)`}}}
+    }
+  });
+}
+
+function renderConvChart(){
+  const f = getFiltered();
+  const managers = [...new Set(f.map(r=>r.manager))].sort();
+  const convByM = managers.map(m=>{
+    const rows = f.filter(r=>r.manager===m&&r.leads>0);
+    if(!rows.length) return 0;
+    const tl = rows.reduce((s,r)=>s+r.leads,0);
+    const td = rows.reduce((s,r)=>s+r.deals,0);
+    return tl>0 ? +(td/tl*100).toFixed(1) : 0;
+  });
+
+  if(convChart) convChart.destroy();
+  convChart = new Chart(document.getElementById('convChart'),{
+    type:'bar',
+    data:{labels:managers.map(m=>m.split(' ')[0]),datasets:[{data:convByM,backgroundColor:COLORS.slice(0,managers.length),borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.raw.toFixed(1)}%`}}},
+      scales:{
+        x:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#8b96b0',font:{size:10},callback:v=>v+'%'}},
+        y:{grid:{display:false},ticks:{color:'#8b96b0',font:{size:10}}}
+      }
+    }
+  });
+}
+
+function renderAvgCheckChart(){
+  const f = getFiltered();
+  const managers = [...new Set(f.map(r=>r.manager))].sort();
+  const avgByM = managers.map(m=>{
+    const rows = f.filter(r=>r.manager===m&&r.deals>0);
+    if(!rows.length) return 0;
+    const tr = rows.reduce((s,r)=>s+r.revenue,0);
+    const td = rows.reduce((s,r)=>s+r.deals,0);
+    return td>0 ? Math.round(tr/td) : 0;
+  });
+
+  if(avgChart) avgChart.destroy();
+  avgChart = new Chart(document.getElementById('avgCheckChart'),{
+    type:'bar',
+    data:{labels:managers.map(m=>m.split(' ')[0]),datasets:[{data:avgByM,backgroundColor:COLORS.map(c=>c+'aa'),borderColor:COLORS,borderWidth:1,borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>'₴'+Math.round(ctx.raw).toLocaleString('uk-UA')}}},
+      scales:{
+        x:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#8b96b0',font:{size:10},callback:v=>'₴'+fmtK(v)}},
+        y:{grid:{display:false},ticks:{color:'#8b96b0',font:{size:10}}}
+      }
+    }
+  });
+}
+
+function renderNewRepeatChart(){
+  const f = getFiltered();
+  const managers = [...new Set(f.map(r=>r.manager))].sort();
+  const newByM = managers.map(m=>f.filter(r=>r.manager===m).reduce((s,r)=>s+r.new_sales_qty,0));
+  const repByM = managers.map(m=>f.filter(r=>r.manager===m).reduce((s,r)=>s+r.repeat_sales_qty,0));
+
+  if(newRepChart) newRepChart.destroy();
+  newRepChart = new Chart(document.getElementById('newRepeatChart'),{
+    type:'bar',
+    data:{labels:managers.map(m=>m.split(' ')[0]),datasets:[
+      {label:'Нові',data:newByM,backgroundColor:'#4f7ef7aa',borderColor:'#4f7ef7',borderWidth:1,borderRadius:3},
+      {label:'Повторні',data:repByM,backgroundColor:'#2eddc3aa',borderColor:'#2eddc3',borderWidth:1,borderRadius:3}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#8b96b0',font:{size:10}}},
+        y:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#8b96b0',font:{size:10}},stacked:false}
+      }
+    }
+  });
+}
+
+function renderManagersTable(){
+  const f = getFiltered();
+  const managers = [...new Set(f.map(r=>r.manager))].sort();
+  const totalRev = f.reduce((s,r)=>s+r.revenue,0);
+
+  let rows = managers.map(m=>{
+    const mr = f.filter(r=>r.manager===m);
+    const revenue = mr.reduce((s,r)=>s+r.revenue,0);
+    const deals = mr.reduce((s,r)=>s+r.deals,0);
+    const avg_check = deals>0 ? revenue/deals : 0;
+    const leads_new = mr.reduce((s,r)=>s+r.leads_new,0);
+    const new_sales_qty = mr.reduce((s,r)=>s+r.new_sales_qty,0);
+    const conv_new = leads_new>0 ? new_sales_qty/leads_new*100 : 0;
+    const new_sales_rev = mr.reduce((s,r)=>s+r.new_sales_rev,0);
+    const repeat_sales_rev = mr.reduce((s,r)=>s+r.repeat_sales_rev,0);
+    return {manager:m,revenue,avg_check,conv_new,new_sales_rev,repeat_sales_rev};
+  });
+
+  rows.sort((a,b) => (b[sortField]-a[sortField])*sortDir);
+
+  const tbody = document.getElementById('managersBody');
+  tbody.innerHTML = rows.map((r,i)=>{
+    const share = totalRev>0 ? (r.revenue/totalRev*100) : 0;
+    const rankCls = i===0?'rank-1':i===1?'rank-2':i===2?'rank-3':'rank-n';
+    const convBadge = r.conv_new>=25?'badge-green':r.conv_new>=15?'badge-blue':r.conv_new>=10?'badge-amber':'badge-red';
+    return '<tr>'
+      +'<td><span class="rank '+rankCls+'">'+(i+1)+'</span></td>'
+      +'<td style="font-weight:500">'+r.manager+'</td>'
+      +'<td style="font-weight:600">\u20B4'+fmt(r.revenue)+'</td>'
+      +'<td><span class="badge '+convBadge+'">'+r.conv_new.toFixed(1)+'%</span></td>'
+      +'<td>\u20B4'+fmt(r.avg_check)+'</td>'
+      +'<td>\u20B4'+fmt(r.new_sales_rev)+'</td>'
+      +'<td>\u20B4'+fmt(r.repeat_sales_rev)+'</td>'
+      +'<td><div style="font-size:12px;color:var(--text2)">'+share.toFixed(1)+'%</div>'
+      +'<div class="bar-inline" style="width:80px"><div class="bar-fill" style="width:'+share+'%;background:#4f7ef7"></div></div></td>'
+      +'</tr>';
+  }).join('');
+}
+
+function renderDetailTable(){
+  const f = getFiltered();
+  document.getElementById('detailCount').textContent = f.length + ' записів';
+  const tbody = document.getElementById('detailBody');
+  tbody.innerHTML = f.map((r)=>{
+    const origIdx = data.indexOf(r);
+    const convBadge = r.conversion>=30?'badge-green':r.conversion>=20?'badge-blue':r.conversion>=15?'badge-amber':'badge-red';
+    const convNewPct = r.leads_new>0?(r.new_sales_qty/r.leads_new*100).toFixed(2)+'%':'0.00%';
+    return '<tr>'
+      +'<td>'+r.year+'</td>'
+      +'<td>'+r.month+'</td>'
+      +'<td>'+r.manager+'</td>'
+      +'<td>'+r.leads+'</td>'
+      +'<td>'+r.leads_new+'</td>'
+      +'<td>'+r.leads_repeat+'</td>'
+      +'<td>'+r.deals+'</td>'
+      +'<td><span class="badge '+convBadge+'">'+r.conversion.toFixed(2)+'%</span></td>'
+      +'<td>\u20B4'+fmt(r.revenue)+'</td>'
+      +'<td>\u20B4'+fmt(r.avg_check)+'</td>'
+      +'<td>'+r.new_sales_qty+'</td>'
+      +'<td>'+convNewPct+'</td>'
+      +'<td>\u20B4'+fmt(r.new_sales_rev)+'</td>'
+      +'<td>\u20B4'+fmt(r.avg_check>0?r.new_sales_qty>0?(r.new_sales_rev/r.new_sales_qty):0:0)+'</td>'
+      +'<td>'+r.repeat_sales_qty+'</td>'
+      +'<td>\u20B4'+fmt(r.repeat_sales_rev)+'</td>'
+      +'<td>\u20B4'+fmt(r.repeat_sales_qty>0?(r.repeat_sales_rev/r.repeat_sales_qty):0)+'</td>'
+      +'<td>'
+      +'<button onclick="editRecord('+origIdx+')" style="padding:3px 7px;font-size:11px;margin-right:3px">\u270E</button>'
+      +'<button onclick="deleteRecord('+origIdx+')" style="padding:3px 7px;font-size:11px;background:rgba(247,99,79,0.1);border-color:rgba(247,99,79,0.3);color:#f7634f">\u2715</button>'
+      +'</td>'
+      +'</tr>';
+  }).join('');
+}
+
+function sortTable(field){
+  if(sortField === field) sortDir *= -1;
+  else { sortField = field; sortDir = -1; }
+  document.getElementById('sortRevBtn').classList.remove('primary');
+  document.getElementById('sortConvBtn').classList.remove('primary');
+  document.getElementById('sortDealsBtn').classList.remove('primary');
+  if(field==='revenue') document.getElementById('sortRevBtn').classList.add('primary');
+  else if(field==='conv_new') document.getElementById('sortConvBtn').classList.add('primary');
+  else if(field==='avg_check') document.getElementById('sortDealsBtn').classList.add('primary');
+  renderManagersTable();
+}
+
+function renderAll(){
+  renderKPI();
+  renderRevChart();
+  renderPieChart();
+  renderConvChart();
+  renderAvgCheckChart();
+  renderNewRepeatChart();
+  renderManagersTable();
+  renderDetailTable();
+}
+
+function openModal(idx=null){
+  editIdx = idx;
+  document.getElementById('modalTitle').textContent = idx===null ? 'Додати новий запис' : 'Редагувати запис';
+  if(idx !== null){
+    const r = data[idx];
+    document.getElementById('f_year').value = r.year;
+    document.getElementById('f_month').value = r.month;
+    document.getElementById('f_manager').value = r.manager;
+    document.getElementById('f_leads').value = r.leads;
+    document.getElementById('f_leads_new').value = r.leads_new;
+    document.getElementById('f_deals').value = r.deals;
+    document.getElementById('f_revenue').value = r.revenue;
+    document.getElementById('f_new_qty').value = r.new_sales_qty;
+    document.getElementById('f_new_rev').value = r.new_sales_rev;
+    document.getElementById('f_repeat_qty').value = r.repeat_sales_qty;
+    document.getElementById('f_repeat_rev').value = r.repeat_sales_rev;
+  } else {
+    ['f_leads','f_leads_new','f_deals','f_revenue','f_new_qty','f_new_rev','f_repeat_qty','f_repeat_rev'].forEach(id=>document.getElementById(id).value=0);
+    document.getElementById('f_manager').value = '';
+  }
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function closeModal(){ document.getElementById('modalOverlay').classList.remove('open'); }
+
+function saveRecord(){
+  const rev = +document.getElementById('f_revenue').value;
+  const deals = +document.getElementById('f_deals').value;
+  const leads = +document.getElementById('f_leads').value;
+  const rec = {
+    year: document.getElementById('f_year').value,
+    month: document.getElementById('f_month').value,
+    manager: document.getElementById('f_manager').value.trim(),
+    leads: +document.getElementById('f_leads').value,
+    leads_new: +document.getElementById('f_leads_new').value,
+    leads_repeat: leads - (+document.getElementById('f_leads_new').value),
+    deals: deals,
+    conversion: leads>0 ? +(deals/leads*100).toFixed(1) : 0,
+    revenue: rev,
+    avg_check: deals>0 ? Math.round(rev/deals) : 0,
+    new_sales_qty: +document.getElementById('f_new_qty').value,
+    new_sales_rev: +document.getElementById('f_new_rev').value,
+    repeat_sales_qty: +document.getElementById('f_repeat_qty').value,
+    repeat_sales_rev: +document.getElementById('f_repeat_rev').value,
+  };
+  if(!rec.manager){ alert('Введіть ім\'я менеджера'); return; }
+  if(editIdx !== null) data[editIdx] = rec;
+  else data.push(rec);
+  closeModal();
+  initFilters();
+  renderAll();
+}
+
+function editRecord(idx){ openModal(idx); }
+
+function deleteRecord(idx){
+  if(!confirm('Видалити цей запис?')) return;
+  data.splice(idx,1);
+  renderAll();
+}
+
+document.getElementById('modalOverlay').addEventListener('click', function(e){ if(e.target===this) closeModal(); });
+
+function downloadDashboard() {
+  // Serialize current data into the RAW_DATA constant
+  const dataStr = JSON.stringify(data);
+  let src = document.documentElement.outerHTML;
+  // Replace the RAW_DATA array with current data
+  src = src.replace(/const RAW_DATA = \[.*?\];/s, 'const RAW_DATA = ' + dataStr + ';');
+  // Remove the download button's active state artifacts
+  const blob = new Blob([src], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const d = new Date();
+  a.download = 'sales_dashboard_' + d.getFullYear() + ('0'+(d.getMonth()+1)).slice(-2) + ('0'+d.getDate()).slice(-2) + '.html';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+initFilters();
+renderAll();
+</script>
+</body>
+</html>
